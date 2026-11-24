@@ -369,7 +369,18 @@ Roles del combo de registro y permisos de realm asociados:
 | Emprendedor/a / Empresario/a | `emprendedor` | Demandas al foro |
 | Otros | `emprendedor` | Igual que emprendedor; puede escribir el rol en `perfilOtro` |
 
-Al registrarse, el listener `registration-approval` deja la cuenta **deshabilitada** (`estadoAprobacion=pendiente`) hasta que un administrador la habilite en la consola de Keycloak (`Users` → usuario → **Enabled** ON). Si el realm ya existía, aplicar con `bash keycloak/configurar-roles-aprobacion.sh` tras rebuild de la imagen de Keycloak.
+Al registrarse con el formulario, el listener `registration-approval` deja la cuenta **deshabilitada** (`estadoAprobacion=pendiente`) hasta que un administrador la habilite en la consola de Keycloak (`Users` → usuario → **Enabled** ON). Si el realm ya existía, aplicar con `bash keycloak/configurar-roles-aprobacion.sh` tras rebuild de la imagen de Keycloak.
+
+**Login con Google.** Keycloak es quien habla con Google: la app sigue entrando solo por el realm `interfascia`. En el login aparece «Continuar con Google». La primera vez la persona completa el mismo perfil que en el registro (sin contraseña) y la cuenta queda habilitada, porque Google ya verificó el correo. Si ese correo ya tenía cuenta, Keycloak pide vincularlas. El registro con formulario sigue quedando pendiente de aprobación.
+
+Hace falta un cliente OAuth de tipo Aplicación web en Google Cloud. El URI de redirección autorizado es `http://localhost:8080/realms/interfascia/broker/google/endpoint`. Cargar `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en el `.env`, recrear el contenedor y, si el realm ya existía, aplicar el proveedor:
+
+```bash
+docker compose up -d keycloak
+bash keycloak/configurar-google.sh
+```
+
+El cambio del listener (cuentas de Google habilitadas) entra al reconstruir la imagen: `docker compose up -d --build keycloak`.
 
 En el Backend, las rutas que requieren usuario usan la dependencia `obtener_usuario_actual` (o `requiere_rol("...")`) de `app/auth.py`, que valida el token de Keycloak. Ejemplo: `GET /api/auth/me`.
 

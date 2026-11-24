@@ -555,6 +555,25 @@ textarea {
   margin-top: 20px;
 }
 
+.ifx-social__separador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: rgb(16 42 60 / 0.55);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ifx-social__separador::before,
+.ifx-social__separador::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgb(0 174 239 / 0.3);
+}
+
 .ifx-social__button {
   display: flex;
   width: 100%;

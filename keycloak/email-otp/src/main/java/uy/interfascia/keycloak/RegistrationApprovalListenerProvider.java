@@ -20,15 +20,20 @@ import org.keycloak.models.RoleModel;
 import org.keycloak.models.UserModel;
 
 /**
- * Tras el registro: deja la cuenta deshabilitada (pendiente de aprobación),
- * marca el atributo estadoAprobacion, asigna el rol de realm según el perfil elegido
- * y avisa a la API para que guarde el usuario en la base de la app.
+ * Tras el registro con formulario: deja la cuenta deshabilitada (pendiente de
+ * aprobación), marca estadoAprobacion, asigna el rol de realm según el perfil
+ * elegido y avisa a la API para que guarde el usuario en la base de la app.
+ *
+ * Si el alta viene de un proveedor externo (Google), el correo ya está verificado:
+ * la cuenta queda habilitada y aprobada. El rol se asigna igual, con el perfil
+ * que la persona completó en el primer ingreso.
  */
 public class RegistrationApprovalListenerProvider implements EventListenerProvider {
 
     public static final String PROVIDER_ID = "registration-approval";
     public static final String ATTR_ESTADO = "estadoAprobacion";
     public static final String ESTADO_PENDIENTE = "pendiente";
+    public static final String ESTADO_APROBADO = "aprobado";
 
     private static final Logger LOG = Logger.getLogger(RegistrationApprovalListenerProvider.class);
 
@@ -70,15 +75,31 @@ public class RegistrationApprovalListenerProvider implements EventListenerProvid
             return;
         }
 
-        user.setEnabled(false);
-        user.setSingleAttribute(ATTR_ESTADO, ESTADO_PENDIENTE);
+        boolean vieneDelBroker = event.getDetails() != null
+                && "broker".equals(event.getDetails().get("register_method"));
+
+        if (vieneDelBroker) {
+            user.setEnabled(true);
+            user.setEmailVerified(true);
+            user.setSingleAttribute(ATTR_ESTADO, ESTADO_APROBADO);
+        } else {
+            user.setEnabled(false);
+            user.setSingleAttribute(ATTR_ESTADO, ESTADO_PENDIENTE);
+        }
         asignarRolDesdePerfil(realm, user);
         avisarRegistroDespuesDelCommit(user.getId());
 
-        LOG.infof(
-                "Usuario %s registrado: cuenta pendiente de aprobación del administrador.",
-                user.getUsername()
-        );
+        if (vieneDelBroker) {
+            LOG.infof(
+                    "Usuario %s registrado con un proveedor externo: cuenta habilitada.",
+                    user.getUsername()
+            );
+        } else {
+            LOG.infof(
+                    "Usuario %s registrado: cuenta pendiente de aprobación del administrador.",
+                    user.getUsername()
+            );
+        }
     }
 
     private void asignarRolDesdePerfil(RealmModel realm, UserModel user) {
