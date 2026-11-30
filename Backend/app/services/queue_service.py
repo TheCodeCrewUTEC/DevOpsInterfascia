@@ -13,7 +13,8 @@ async def encolar_relacionar(conversacion_id: int):
         RedisSettings(
             host=os.getenv("REDIS_HOST"),
             port=int(os.getenv("REDIS_PORT")),
-            database=int(os.getenv("REDIS_DB"))
+            database=int(os.getenv("REDIS_DB")),
+            password=os.getenv("REDIS_PASSWORD") or None
         )
     )
 
@@ -33,7 +34,8 @@ async def encolar_formulario(job_id: int):
         RedisSettings(
             host=os.getenv("REDIS_HOST"),
             port=int(os.getenv("REDIS_PORT")),
-            database=int(os.getenv("REDIS_DB"))
+            database=int(os.getenv("REDIS_DB")),
+            password=os.getenv("REDIS_PASSWORD") or None
         )
     )
 
@@ -55,7 +57,8 @@ def _redis():
     return RedisSettings(
         host=os.getenv("REDIS_HOST"),
         port=int(os.getenv("REDIS_PORT")),
-        database=int(os.getenv("REDIS_DB"))
+        database=int(os.getenv("REDIS_DB")),
+        password=os.getenv("REDIS_PASSWORD") or None
     )
 
 

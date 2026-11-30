@@ -42,7 +42,8 @@ class WorkerSettings:
     redis_settings = RedisSettings(
         host=os.getenv("REDIS_HOST"),
         port=int(os.getenv("REDIS_PORT")),
-        database=int(os.getenv("REDIS_DB"))
+        database=int(os.getenv("REDIS_DB")),
+        password=os.getenv("REDIS_PASSWORD") or None
     )
 
     max_jobs = 1

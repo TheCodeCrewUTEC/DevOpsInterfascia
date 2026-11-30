@@ -11,3 +11,11 @@ RUN mvn -q -B package
 # Misma versión que keycloak.version en email-otp/pom.xml
 FROM quay.io/keycloak/keycloak:26.4.7
 COPY --from=build /build/target/email-otp.jar /opt/keycloak/providers/
+
+# Modo producción: las opciones de build se fijan acá y el contenedor arranca con
+# "start --optimized" (no "start-dev", que desactiva protecciones y no es para servidores).
+# Un solo nodo: caché local (sin clúster Infinispan ni puertos de JGroups).
+ENV KC_DB=postgres \
+    KC_CACHE=local \
+    KC_HEALTH_ENABLED=true
+RUN /opt/keycloak/bin/kc.sh build
