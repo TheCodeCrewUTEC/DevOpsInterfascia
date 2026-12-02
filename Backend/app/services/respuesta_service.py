@@ -6,6 +6,7 @@ from typing import Any
 from dotenv import load_dotenv
 from langchain_ollama import ChatOllama
 
+from app.services.ollama_config import ollama_client_kwargs
 from app.services.documento_uy import instruccion_formato, instruccion_nombre, limpiar_respuesta_nombre
 
 load_dotenv()
@@ -31,7 +32,7 @@ llm = ChatOllama(
     num_ctx=NUM_CTX,
     num_predict=NUM_PREDICT,
     base_url=OLLAMA_URL,
-    client_kwargs={"timeout": 120},
+    client_kwargs=ollama_client_kwargs(timeout=120),
 )
 
 # Hasta este tamaño se manda el documento completo en cada campo (~3 caracteres por

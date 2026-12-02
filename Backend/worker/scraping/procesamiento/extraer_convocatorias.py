@@ -39,6 +39,13 @@ DB_CONFIG = {
 
 OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434"
 
+# En la nube, el WAF de Cloudflare exige este header para llegar a Ollama
+OLLAMA_HEADERS = (
+    {"x-internal-key": os.getenv("OLLAMA_INTERNAL_KEY")}
+    if os.getenv("OLLAMA_INTERNAL_KEY")
+    else {}
+)
+
 QWEN_MODEL = os.getenv("OLLAMA_MODEL") or "qwen2.5:3b-instruct"
 
 
@@ -1133,6 +1140,7 @@ def consultar_qwen(prompt):
         response = requests.post(
             f"{OLLAMA_URL}/api/chat",
             json=payload,
+            headers=OLLAMA_HEADERS,
             timeout=300
         )
 

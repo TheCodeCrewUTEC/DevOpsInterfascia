@@ -1,0 +1,104 @@
+# Despliegue en Google Cloud (VM1). Se suma a docker-compose.yml, igual que el de prod:
+#   docker compose -f docker-compose.yml -f docker-compose.gcp.yml up -d --build
+#
+# Diferencias con on-premise:
+#   - La base NO corre acá: está en VM2 (IP privada POSTGRES_HOST, sin IP pública).
+#   - Un solo nginx ("gateway") publica 80/443. Ningún otro contenedor publica puertos a la red;
+#     la consola de Keycloak y Grafana quedan en 127.0.0.1 (se usan con un túnel IAP).
+#   - Qwen/Ollama está en el servidor local, detrás de Cloudflare Tunnel + WAF
+#     (OLLAMA_URL=https://ia.interfasciauy.com y header x-internal-key = OLLAMA_INTERNAL_KEY).
+#   - Los dominios salen de APP_DOMAIN y AUTH_DOMAIN (.env), para poder probar con un
+#     subdominio antes de mover interfasciauy.com.
+
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: interfascia-gateway
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Falta APP_DOMAIN en el .env}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:?Falta AUTH_DOMAIN en el .env}
+    volumes:
+      # La imagen de nginx reemplaza ${APP_DOMAIN} y ${AUTH_DOMAIN} al arrancar
+      - ./nginx/gcp.conf.template:/etc/nginx/templates/default.conf.template:ro
+      # Certificado de origen de Cloudflare: vive en la VM, nunca en el repositorio
+      - /etc/interfascia/certs:/etc/nginx/certs:ro
+    depends_on:
+      - frontend
+      - keycloak
+    networks:
+      - interfascia-net
+
+  frontend:
+    ports: !reset []
+    environment:
+      AUTH_URL: "https://${APP_DOMAIN}"
+      AUTH_KEYCLOAK_ISSUER: "https://${AUTH_DOMAIN}/realms/interfascia"
+
+  backend:
+    ports: !reset []
+    environment:
+      KEYCLOAK_ISSUER: "https://${AUTH_DOMAIN}/realms/interfascia"
+      INTERFASCIA_APP_URL: "https://${APP_DOMAIN}"
+
+      DATABASE_URL: "postgresql://interfascia:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-10.158.0.5}:5432/interfascia"
+      DB_HOST: ${POSTGRES_HOST:-10.158.0.5}
+
+      OLLAMA_URL: ${OLLAMA_URL:?Falta OLLAMA_URL en el .env}
+      OLLAMA_INTERNAL_KEY: ${OLLAMA_INTERNAL_KEY:?Falta OLLAMA_INTERNAL_KEY en el .env}
+    depends_on: !override
+      keycloak:
+        condition: service_started
+      redis:
+        condition: service_started
+
+  worker:
+    environment:
+      INTERFASCIA_APP_URL: "https://${APP_DOMAIN}"
+
+      DATABASE_URL: "postgresql://interfascia:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-10.158.0.5}:5432/interfascia"
+      DB_HOST: ${POSTGRES_HOST:-10.158.0.5}
+
+      OLLAMA_URL: ${OLLAMA_URL:?Falta OLLAMA_URL en el .env}
+      OLLAMA_INTERNAL_KEY: ${OLLAMA_INTERNAL_KEY:?Falta OLLAMA_INTERNAL_KEY en el .env}
+    depends_on: !override
+      redis:
+        condition: service_started
+
+  keycloak:
+    # Solo para administrar desde la VM (túnel IAP); el gateway no publica /admin.
+    ports: !override
+      - "127.0.0.1:8082:8080"
+    environment:
+      KC_HOSTNAME: "https://${AUTH_DOMAIN}"
+      KC_HOSTNAME_ADMIN: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      INTERFASCIA_APP_URL: "https://${APP_DOMAIN}"
+      KC_DB_URL: "jdbc:postgresql://${POSTGRES_HOST:-10.158.0.5}:5432/${KEYCLOAK_DB_NAME:-keycloak}"
+      # En producción el tema se cachea
+      KC_SPI_THEME_CACHE_THEMES: "true"
+      KC_SPI_THEME_CACHE_TEMPLATES: "true"
+      KC_SPI_THEME_STATIC_MAX_AGE: "2592000"
+    depends_on: !reset []
+
+  prometheus:
+    ports: !override
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    ports: !override
+      - "127.0.0.1:3001:3000"
+    # El datasource "Interfascia DB" apunta a db:5432: acá "db" es VM2
+    extra_hosts:
+      - "db:${POSTGRES_HOST:-10.158.0.5}"
+    depends_on: !override
+      - prometheus
+      - loki
+
+  # La base está en VM2: este servicio no se levanta en la nube
+  db:
+    profiles: ["solo-local"]

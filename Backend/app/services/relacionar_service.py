@@ -6,6 +6,7 @@ import threading
 from langchain_ollama import ChatOllama
 
 from app.database.connection import get_connection
+from app.services.ollama_config import ollama_client_kwargs
 
 EMBED_MODEL = "intfloat/multilingual-e5-small"
 MODEL_NAME = "qwen2.5:3b-instruct"
@@ -22,6 +23,7 @@ llm = ChatOllama(
     num_ctx=8192,
     num_predict=2000,
     base_url=OLLAMA_URL,
+    client_kwargs=ollama_client_kwargs(),
 )
 
 

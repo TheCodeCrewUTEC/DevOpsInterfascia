@@ -9,6 +9,7 @@ from langchain_ollama import ChatOllama
 from psycopg2.extras import Json
 
 from app.database.connection import get_connection
+from app.services.ollama_config import ollama_client_kwargs
 from app.services.relacionar_service import (
     MODEL_NAME,
     OLLAMA_URL,
@@ -29,6 +30,7 @@ llm_breve = ChatOllama(
     num_ctx=8192,
     num_predict=1000,
     base_url=OLLAMA_URL,
+    client_kwargs=ollama_client_kwargs(),
 )
 
 STORAGE = Path("storage/relacionar")

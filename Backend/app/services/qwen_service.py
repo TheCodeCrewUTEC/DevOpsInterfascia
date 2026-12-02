@@ -8,6 +8,8 @@ from docling.document_converter import DocumentConverter
 from dotenv import load_dotenv
 from langchain_ollama import ChatOllama
 
+from app.services.ollama_config import ollama_client_kwargs
+
 load_dotenv()
 
 # ============================================================
@@ -25,6 +27,7 @@ llm = ChatOllama(
     # Igual que respuesta_service: si difieren, Ollama recarga el modelo en cada job
     num_ctx=8192,
     base_url=OLLAMA_URL,
+    client_kwargs=ollama_client_kwargs(),
 )
 
 # ============================================================
