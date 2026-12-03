@@ -4,6 +4,19 @@ from pathlib import Path
 from docling.document_converter import DocumentConverter
 
 
+def texto_de_archivo(ruta, converter=None):
+    """Markdown de un PDF o DOCX ya guardado en disco.
+
+    Es el mismo DocumentConverter que usa el spider después de la descarga.
+    """
+
+    if converter is None:
+        converter = DocumentConverter()
+
+    resultado = converter.convert(str(ruta))
+    return resultado.document.export_to_markdown()
+
+
 class SpiderDocumentos(scrapy.Spider):
     name = "SpiderDocumentos"
 
@@ -71,13 +84,10 @@ class SpiderDocumentos(scrapy.Spider):
 
             archivo_temporal.write_bytes(response.body)
 
-            # Procesar con Docling
-            resultado = self.converter.convert(
-                str(archivo_temporal)
+            texto = texto_de_archivo(
+                archivo_temporal,
+                self.converter,
             )
-
-            # Convertir a Markdown
-            texto = resultado.document.export_to_markdown()
 
             yield {
                 "nombre": response.meta["nombre"],

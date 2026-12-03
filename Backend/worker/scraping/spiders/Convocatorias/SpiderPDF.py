@@ -1,5 +1,51 @@
 import json
+from pathlib import Path
+
 import scrapy
+from scrapy.http import HtmlResponse
+
+
+def documentos_de(response):
+    """Enlaces a pdf, doc y docx de una página de detalle.
+
+    Es el mismo recorrido que usa el spider en vivo.
+    """
+
+    documentos = []
+
+    for href in response.css("a::attr(href)").getall():
+
+        href = response.urljoin(href)
+
+        if href.lower().endswith((".pdf", ".doc", ".docx")):
+            documentos.append(href)
+
+    return documentos
+
+
+def texto_del_detalle(response):
+    """Texto de la ficha, el bloque `div.uk-margin.texto` de ANDE."""
+
+    partes = [
+        parte.strip()
+        for parte in response.css("div.uk-margin.texto ::text").getall()
+        if parte and parte.strip()
+    ]
+    return " ".join(partes)
+
+
+def parsear_detalle_local(ruta, url):
+    """Lee un HTML de detalle ya guardado. No abre la red."""
+
+    response = HtmlResponse(
+        url=url,
+        body=Path(ruta).read_bytes(),
+        encoding="utf-8",
+    )
+    return {
+        "texto": texto_del_detalle(response),
+        "documentos": documentos_de(response),
+    }
 
 
 class SpiderPDF(scrapy.Spider):
@@ -45,16 +91,7 @@ class SpiderPDF(scrapy.Spider):
 
     def parse_fondo(self, response):
 
-        documentos = []
-
-        for href in response.css("a::attr(href)").getall():
-
-            href = response.urljoin(href)
-
-            if href.lower().endswith(
-                (".pdf", ".doc", ".docx")
-            ):
-                documentos.append(href)
+        documentos = documentos_de(response)
 
         yield {
             "nombre": response.meta["nombre"],
