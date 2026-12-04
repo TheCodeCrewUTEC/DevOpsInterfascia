@@ -15,9 +15,11 @@ import org.keycloak.events.EventType;
 import org.keycloak.events.admin.AdminEvent;
 import org.keycloak.models.AbstractKeycloakTransaction;
 import org.keycloak.models.KeycloakSession;
+import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.RoleModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.models.utils.KeycloakModelUtils;
 
 /**
  * Tras el registro con formulario: deja la cuenta deshabilitada (pendiente de
@@ -27,6 +29,10 @@ import org.keycloak.models.UserModel;
  * Si el alta viene de un proveedor externo (Google), el correo ya está verificado:
  * la cuenta queda habilitada y aprobada. El rol se asigna igual, con el perfil
  * que la persona completó en el primer ingreso.
+ *
+ * El cambio se escribe en otra transacción, después del commit del registro:
+ * durante el evento REGISTER Keycloak no vuelve a guardar enabled, el atributo
+ * ni el rol.
  */
 public class RegistrationApprovalListenerProvider implements EventListenerProvider {
 
@@ -65,41 +71,14 @@ public class RegistrationApprovalListenerProvider implements EventListenerProvid
             return;
         }
 
-        RealmModel realm = session.realms().getRealm(event.getRealmId());
-        if (realm == null || event.getUserId() == null) {
-            return;
-        }
-
-        UserModel user = session.users().getUserById(realm, event.getUserId());
-        if (user == null) {
+        if (event.getUserId() == null) {
             return;
         }
 
         boolean vieneDelBroker = event.getDetails() != null
                 && "broker".equals(event.getDetails().get("register_method"));
 
-        if (vieneDelBroker) {
-            user.setEnabled(true);
-            user.setEmailVerified(true);
-            user.setSingleAttribute(ATTR_ESTADO, ESTADO_APROBADO);
-        } else {
-            user.setEnabled(false);
-            user.setSingleAttribute(ATTR_ESTADO, ESTADO_PENDIENTE);
-        }
-        asignarRolDesdePerfil(realm, user);
-        avisarRegistroDespuesDelCommit(user.getId());
-
-        if (vieneDelBroker) {
-            LOG.infof(
-                    "Usuario %s registrado con un proveedor externo: cuenta habilitada.",
-                    user.getUsername()
-            );
-        } else {
-            LOG.infof(
-                    "Usuario %s registrado: cuenta pendiente de aprobación del administrador.",
-                    user.getUsername()
-            );
-        }
+        aplicarEstadoDespuesDelCommit(event.getRealmId(), event.getUserId(), vieneDelBroker);
     }
 
     private void asignarRolDesdePerfil(RealmModel realm, UserModel user) {
@@ -127,30 +106,67 @@ public class RegistrationApprovalListenerProvider implements EventListenerProvid
     }
 
     /**
-     * El aviso sale recién cuando Keycloak confirma la transacción: la API lee el
-     * usuario por la API de administración y antes del commit todavía no existe.
-     * Si la API no responde, el registro sigue igual y el admin puede sincronizar.
+     * Otra transacción, después del commit del registro: ahí sí se guardan
+     * enabled, estadoAprobacion y el rol. Recién entonces se avisa a la API,
+     * que lee el usuario por la API de administración. Si la API no responde,
+     * la cuenta queda igual y el admin puede sincronizar.
      */
-    private void avisarRegistroDespuesDelCommit(String userId) {
-        if (API_URL == null || API_URL.isBlank() || INTERNAL_SECRET == null || INTERNAL_SECRET.isBlank()) {
-            LOG.warn("Falta INTERFASCIA_API_URL o INTERNAL_API_SECRET: el registro no se avisa a la API.");
-            return;
-        }
+    private void aplicarEstadoDespuesDelCommit(String realmId, String userId, boolean vieneDelBroker) {
+        KeycloakSessionFactory fabrica = session.getKeycloakSessionFactory();
 
         session.getTransactionManager().enlistAfterCompletion(new AbstractKeycloakTransaction() {
             @Override
             protected void commitImpl() {
+                try {
+                    KeycloakModelUtils.runJobInTransaction(fabrica, nueva -> {
+                        RealmModel realm = nueva.realms().getRealm(realmId);
+                        if (realm == null) {
+                            return;
+                        }
+                        UserModel user = nueva.users().getUserById(realm, userId);
+                        if (user == null) {
+                            return;
+                        }
+                        if (vieneDelBroker) {
+                            user.setEnabled(true);
+                            user.setEmailVerified(true);
+                            user.setSingleAttribute(ATTR_ESTADO, ESTADO_APROBADO);
+                        } else {
+                            user.setEnabled(false);
+                            user.setSingleAttribute(ATTR_ESTADO, ESTADO_PENDIENTE);
+                        }
+                        asignarRolDesdePerfil(realm, user);
+                        if (vieneDelBroker) {
+                            LOG.infof(
+                                    "Usuario %s registrado con un proveedor externo: cuenta habilitada.",
+                                    user.getUsername()
+                            );
+                        } else {
+                            LOG.infof(
+                                    "Usuario %s registrado: cuenta pendiente de aprobación del administrador.",
+                                    user.getUsername()
+                            );
+                        }
+                    });
+                } catch (RuntimeException error) {
+                    LOG.warnf(error, "No se pudo actualizar el estado del usuario %s", userId);
+                }
                 avisarRegistro(userId);
             }
 
             @Override
             protected void rollbackImpl() {
-                // El registro no se guardó: no hay nada que avisar
+                // El registro no se guardó: no hay nada que actualizar
             }
         });
     }
 
     private void avisarRegistro(String userId) {
+        if (API_URL == null || API_URL.isBlank() || INTERNAL_SECRET == null || INTERNAL_SECRET.isBlank()) {
+            LOG.warn("Falta INTERFASCIA_API_URL o INTERNAL_API_SECRET: el registro no se avisa a la API.");
+            return;
+        }
+
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(API_URL.replaceAll("/+$", "") + "/internal/usuarios"))
                 .timeout(Duration.ofSeconds(15))
