@@ -59,7 +59,7 @@ docker exec -i "$CONTENEDOR" bash -c '
   "storeToken": false,
   "linkOnly": false,
   "hideOnLogin": false,
-  "firstBrokerLoginFlowAlias": "first broker login",
+  "firstBrokerLoginFlowAlias": "primer-ingreso-google",
   "config": {
     "clientId": "$GOOGLE_CLIENT_ID",
     "clientSecret": "$GOOGLE_CLIENT_SECRET",

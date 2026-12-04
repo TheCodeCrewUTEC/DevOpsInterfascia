@@ -109,7 +109,7 @@
       "authenticateByDefault": false,
       "linkOnly": false,
       "hideOnLogin": false,
-      "firstBrokerLoginFlowAlias": "first broker login",
+      "firstBrokerLoginFlowAlias": "primer-ingreso-google",
       "config": {
         "clientId": "${GOOGLE_CLIENT_ID:}",
         "clientSecret": "${GOOGLE_CLIENT_SECRET:}",
@@ -169,6 +169,75 @@
         },
         {
           "authenticator": "email-otp",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "primer-ingreso-google",
+      "description": "Si el correo de Google ya tiene cuenta, la vincula. Si no, pide el perfil y crea el usuario.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "primer-ingreso-google-existente",
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "primer-ingreso-google-nuevo",
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "primer-ingreso-google-existente",
+      "description": "El correo de Google ya pertenece a un usuario de Interfascia.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-detect-existing-broker-user",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "idp-auto-link",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "primer-ingreso-google-nuevo",
+      "description": "No hay cuenta con ese correo: se pide el perfil y se crea el usuario.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-review-profile",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "idp-create-user-if-unique",
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
           "priority": 20,
