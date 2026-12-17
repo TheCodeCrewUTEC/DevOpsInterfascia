@@ -30,6 +30,7 @@
     "vitest": "^4.1.11"
   },
   "overrides": {
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "vite": "8.4.4"
   }
 }
