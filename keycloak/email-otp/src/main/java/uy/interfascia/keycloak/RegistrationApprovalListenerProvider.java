@@ -22,15 +22,24 @@ import org.keycloak.models.UserModel;
 import org.keycloak.models.utils.KeycloakModelUtils;
 
 /**
- * Tras el registro: deja la cuenta deshabilitada (pendiente de aprobación),
- * marca el atributo estadoAprobacion, asigna el rol de realm según el perfil elegido
- * y avisa a la API para que guarde el usuario en la base de la app.
+ * Tras el registro con formulario: deja la cuenta deshabilitada (pendiente de
+ * aprobación), marca estadoAprobacion, asigna el rol de realm según el perfil
+ * elegido y avisa a la API para que guarde el usuario en la base de la app.
+ *
+ * Si el alta viene de un proveedor externo (Google), el correo ya está verificado:
+ * la cuenta queda habilitada y aprobada. El rol se asigna igual, con el perfil
+ * que la persona completó en el primer ingreso.
+ *
+ * El cambio se escribe en otra transacción, después del commit del registro:
+ * durante el evento REGISTER Keycloak no vuelve a guardar enabled, el atributo
+ * ni el rol.
  */
 public class RegistrationApprovalListenerProvider implements EventListenerProvider {
 
     public static final String PROVIDER_ID = "registration-approval";
     public static final String ATTR_ESTADO = "estadoAprobacion";
     public static final String ESTADO_PENDIENTE = "pendiente";
+    public static final String ESTADO_APROBADO = "aprobado";
 
     private static final Logger LOG = Logger.getLogger(RegistrationApprovalListenerProvider.class);
 
@@ -66,10 +75,10 @@ public class RegistrationApprovalListenerProvider implements EventListenerProvid
             return;
         }
 
-        // En REGISTER el usuario ya está escrito: setEnabled, el atributo y el rol
-        // hechos acá no se vuelven a persistir y la cuenta queda habilitada. La API
-        // la importaría como aprobada y no entra en Pendientes.
-        dejarPendienteDespuesDelCommit(event.getRealmId(), event.getUserId());
+        boolean vieneDelBroker = event.getDetails() != null
+                && "broker".equals(event.getDetails().get("register_method"));
+
+        aplicarEstadoDespuesDelCommit(event.getRealmId(), event.getUserId(), vieneDelBroker);
     }
 
     private void asignarRolDesdePerfil(RealmModel realm, UserModel user) {
@@ -100,9 +109,9 @@ public class RegistrationApprovalListenerProvider implements EventListenerProvid
      * Otra transacción, después del commit del registro: ahí sí se guardan
      * enabled, estadoAprobacion y el rol. Recién entonces se avisa a la API,
      * que lee el usuario por la API de administración. Si la API no responde,
-     * la cuenta queda igual de pendiente y el admin puede sincronizar.
+     * la cuenta queda igual y el admin puede sincronizar.
      */
-    private void dejarPendienteDespuesDelCommit(String realmId, String userId) {
+    private void aplicarEstadoDespuesDelCommit(String realmId, String userId, boolean vieneDelBroker) {
         KeycloakSessionFactory fabrica = session.getKeycloakSessionFactory();
 
         session.getTransactionManager().enlistAfterCompletion(new AbstractKeycloakTransaction() {
@@ -118,23 +127,36 @@ public class RegistrationApprovalListenerProvider implements EventListenerProvid
                         if (user == null) {
                             return;
                         }
-                        user.setEnabled(false);
-                        user.setSingleAttribute(ATTR_ESTADO, ESTADO_PENDIENTE);
+                        if (vieneDelBroker) {
+                            user.setEnabled(true);
+                            user.setEmailVerified(true);
+                            user.setSingleAttribute(ATTR_ESTADO, ESTADO_APROBADO);
+                        } else {
+                            user.setEnabled(false);
+                            user.setSingleAttribute(ATTR_ESTADO, ESTADO_PENDIENTE);
+                        }
                         asignarRolDesdePerfil(realm, user);
-                        LOG.infof(
-                                "Usuario %s registrado: cuenta pendiente de aprobación del administrador.",
-                                user.getUsername()
-                        );
+                        if (vieneDelBroker) {
+                            LOG.infof(
+                                    "Usuario %s registrado con un proveedor externo: cuenta habilitada.",
+                                    user.getUsername()
+                            );
+                        } else {
+                            LOG.infof(
+                                    "Usuario %s registrado: cuenta pendiente de aprobación del administrador.",
+                                    user.getUsername()
+                            );
+                        }
                     });
                 } catch (RuntimeException error) {
-                    LOG.warnf(error, "No se pudo dejar pendiente al usuario %s", userId);
+                    LOG.warnf(error, "No se pudo actualizar el estado del usuario %s", userId);
                 }
                 avisarRegistro(userId);
             }
 
             @Override
             protected void rollbackImpl() {
-                // El registro no se guardó: no hay nada que dejar pendiente
+                // El registro no se guardó: no hay nada que actualizar
             }
         });
     }

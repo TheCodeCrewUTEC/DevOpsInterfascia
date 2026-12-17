@@ -70,6 +70,7 @@
     <#elseif section = "socialProviders">
         <#if realm.password && social?? && social.providers?has_content>
             <div class="ifx-social">
+                <p class="ifx-social__separador"><span>${msg("identity-provider-login-label")}</span></p>
                 <#list social.providers as p>
                     <a class="ifx-social__button" id="social-${p.alias}" href="${p.loginUrl}">
                         <#if p.alias == "google">
@@ -80,7 +81,7 @@
                                 <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l.1.1 6.2 5.2C39.2 37.1 44 32 44 24c0-1.3-.1-2.5-.4-3.5z"/>
                             </svg>
                         </#if>
-                        Continuar con ${p.displayName!}
+                        ${msg("continuarCon", p.displayName!)}
                     </a>
                 </#list>
             </div>
