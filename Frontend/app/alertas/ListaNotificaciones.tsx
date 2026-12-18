@@ -132,7 +132,11 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
             label: "Deshacer",
             onClick: () => {
               const ultima = actualizada;
-              if (ultima) void llamar(() => marcar(ultima, !leida));
+              if (ultima) {
+                void llamar(async () => {
+                  await marcar(ultima, !leida);
+                });
+              }
             },
           },
         }),
@@ -149,7 +153,9 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
     });
     // Abrir una no leída la marca como leída
     if (!abierta && !notificacion.leida) {
-      void llamar(() => marcar(notificacion, true));
+      void llamar(async () => {
+        await marcar(notificacion, true);
+      });
     }
   }
 

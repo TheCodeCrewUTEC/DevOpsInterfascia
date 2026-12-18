@@ -67,7 +67,7 @@ if ! docker exec -i "$CONTENEDOR" bash -c '[ -n "$KEYCLOAK_BACKEND_CLIENT_SECRET
   exit 1
 fi
 BACKEND_ID=$(kc get clients -r "$R" -q clientId=interfascia-backend --fields id --format csv --noquotes | tr -d '\r' | head -n1)
-if [ -z "$BACKEND_ID" ]; then
+if [[ -z "$BACKEND_ID" ]]; then
   docker exec -i "$CONTENEDOR" bash -c '/opt/keycloak/bin/kcadm.sh create clients -r '"$R"' --config '"$CFG"' \
     -s clientId=interfascia-backend -s "name=Interfascia API (cuenta de servicio)" \
     -s publicClient=false -s clientAuthenticatorType=client-secret -s serviceAccountsEnabled=true \
