@@ -1,6 +1,8 @@
 from pathlib import Path
 from typing import Any
 
+from app.services.file_service import validar_extension
+
 from docling.document_converter import DocumentConverter
 from docling.chunking import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import (
@@ -15,8 +17,6 @@ from sentence_transformers import SentenceTransformer
 # ============================================================
 
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
-
-FORMULARIO_NOMBRE = "FormularioPostulacion.pdf"
 
 TOP_K = 3
 
@@ -55,10 +55,12 @@ converter = DocumentConverter()
 # PROCESAR UN DOCUMENTO
 # ============================================================
 
-def procesar_documento(ruta: Path) -> list[dict[str, Any]]:
+def procesar_documento(ruta: Path, documento=None) -> list[dict[str, Any]]:
     """
     Procesa un PDF con Docling y genera chunks.
 
+    Si ya viene el DoclingDocument (convertido antes en el mismo job), no se
+    vuelve a convertir: en CPU cada conversión tarda minutos.
     No guarda nada en la base de datos.
     """
 
@@ -67,9 +69,8 @@ def procesar_documento(ruta: Path) -> list[dict[str, Any]]:
     print(f"[DOCLING] Procesando: {ruta.name}")
     print("=" * 60)
 
-    resultado = converter.convert(str(ruta))
-
-    documento = resultado.document
+    if documento is None:
+        documento = converter.convert(str(ruta)).document
 
     chunks = []
 
@@ -111,7 +112,12 @@ def procesar_documento(ruta: Path) -> list[dict[str, Any]]:
 
 def generar_chunks_documentos(
     carpeta_job: Path,
+    documentos: dict[str, Any] | None = None,
+    excluir: str | None = None,
 ) -> list[dict[str, Any]]:
+    """documentos: nombre de archivo → DoclingDocument ya convertido."""
+
+    documentos = documentos or {}
 
     print()
     print("=" * 60)
@@ -130,23 +136,23 @@ def generar_chunks_documentos(
             continue
 
         # El formulario se procesa aparte
-        if archivo.name.lower() == FORMULARIO_NOMBRE.lower():
+        if excluir and archivo.name.lower() == excluir.lower():
             print(
                 f"[DOCLING] Omitiendo formulario: {archivo.name}"
             )
             continue
 
-        # Por ahora procesamos PDFs
-        if archivo.suffix.lower() != ".pdf":
+        if not validar_extension(archivo.name):
             print(
-                f"[DOCLING] Omitiendo archivo no PDF: {archivo.name}"
+                f"[DOCLING] Omitiendo archivo no permitido: {archivo.name}"
             )
             continue
 
         try:
 
             chunks = procesar_documento(
-                archivo
+                archivo,
+                documentos.get(archivo.name),
             )
 
             todos_los_chunks.extend(

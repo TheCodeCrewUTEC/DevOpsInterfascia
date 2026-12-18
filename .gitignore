@@ -10,6 +10,9 @@ venv/
 
 # Variables de entorno
 .env
+
+# Salida local del scraper del portal ANDE
+Backend/worker/scraping/salida/
 .env.local
 .env.*.local
 
@@ -20,3 +23,14 @@ venv/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Certificados locales para Keycloak (ver docker-compose.yml)
+keycloak/truststore/
+
+# Build local del plugin de Keycloak
+keycloak/email-otp/target/
+
+##Frontend/tsconfig.tsbuildinfo
+
+## datos BD
+interfascia.dump

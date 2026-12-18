@@ -1,10 +1,23 @@
 <#import "template.ftl" as layout>
-<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=false; section>
+<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=true; section>
     <#if section = "header">
-        ${msg("loginAccountTitle")}
+        <p class="ifx-eyebrow">${msg("loginEyebrow")}</p>
+        <h1 class="ifx-title">${msg("loginAccountTitle")}</h1>
+        <p class="ifx-lede">${msg("loginLede")}</p>
     <#elseif section = "form">
         <#if realm.password>
-            <form id="kc-form-login" class="ifx-form" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post">
+            <form id="kc-form-login" class="ifx-form" action="${url.loginAction}" method="post" novalidate>
+
+                <#-- Lo pone el autenticador auth-username-password-form-intentos cuando la cuenta está bloqueada -->
+                <#if bloqueoMinutos??>
+                    <div class="ifx-bloqueo" role="alert">
+                        <svg class="ifx-bloqueo__icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="11" width="16" height="10" rx="2"/>
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                        </svg>
+                        <span>${kcSanitize(messagesPerField.getFirstError('username','password'))?no_esc}</span>
+                    </div>
+                </#if>
 
                 <#if !usernameHidden??>
                     <div class="ifx-field">
@@ -21,28 +34,43 @@
                            aria-invalid="<#if messagesPerField.existsError('username','password')>true</#if>" />
                 </div>
 
-                <#if messagesPerField.existsError('username','password')>
+                <#if messagesPerField.existsError('username','password') && !bloqueoMinutos??>
                     <span class="ifx-field__error" aria-live="polite">
                         ${kcSanitize(messagesPerField.getFirstError('username','password'))?no_esc}
                     </span>
                 </#if>
 
+                <#-- Contador: un punto por intento permitido, los usados quedan apagados -->
+                <#if intentosRestantes?? && intentosPermitidos??>
+                    <div class="ifx-intentos" aria-hidden="true">
+                        <span>${msg("intentosRestantesLabel")}</span>
+                        <span class="ifx-intentos__puntos">
+                            <#list 1..intentosPermitidos as i>
+                                <span class="ifx-intentos__punto<#if i <= intentosRestantes> ifx-intentos__punto--libre</#if>"></span>
+                            </#list>
+                        </span>
+                        <strong>${intentosRestantes}/${intentosPermitidos}</strong>
+                    </div>
+                </#if>
+
                 <#if realm.resetPasswordAllowed>
-                    <a class="ifx-link ifx-link--center" href="${url.loginResetCredentialsUrl}">${msg("doForgotPassword")}</a>
+                    <a class="ifx-link" href="${url.loginResetCredentialsUrl}">${msg("doForgotPassword")}</a>
                 </#if>
 
                 <input type="hidden" id="id-hidden-input" name="credentialId" <#if auth.selectedCredential?has_content>value="${auth.selectedCredential}"</#if>/>
                 <button class="ifx-submit ifx-submit--login" name="login" id="kc-login" type="submit">${msg("doLogIn")}</button>
 
-                <#if realm.registrationAllowed && !registrationDisabled??>
-                    <#-- Por la app (no url.registrationUrl) para que el registro termine en el aviso de éxito -->
-                    <a class="ifx-link ifx-link--center" href="${(properties.appUrl!'http://localhost:3000')?remove_ending('/')}/registro">${msg("noAccountRegister")}</a>
-                </#if>
             </form>
+        </#if>
+    <#elseif section = "info">
+        <#if realm.registrationAllowed && !registrationDisabled??>
+            <#-- Por la app (no url.registrationUrl) para que el registro termine en el aviso de éxito -->
+            <p class="ifx-account">${msg("noAccount")} <a href="${(properties.appUrl!'http://localhost:3000')?remove_ending('/')}/registro">${msg("registerNow")}</a></p>
         </#if>
     <#elseif section = "socialProviders">
         <#if realm.password && social?? && social.providers?has_content>
             <div class="ifx-social">
+                <p class="ifx-social__separador"><span>${msg("identity-provider-login-label")}</span></p>
                 <#list social.providers as p>
                     <a class="ifx-social__button" id="social-${p.alias}" href="${p.loginUrl}">
                         <#if p.alias == "google">
@@ -53,7 +81,7 @@
                                 <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l.1.1 6.2 5.2C39.2 37.1 44 32 44 24c0-1.3-.1-2.5-.4-3.5z"/>
                             </svg>
                         </#if>
-                        Continuar con ${p.displayName!}
+                        ${msg("continuarCon", p.displayName!)}
                     </a>
                 </#list>
             </div>

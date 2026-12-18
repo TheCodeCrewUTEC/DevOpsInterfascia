@@ -7,9 +7,13 @@ python-dotenv
 PyJWT[crypto]==2.15.0
 python-multipart
 arq
+langchain-ollama
 docling
 docling-core
 sentence-transformers
 transformers
 ftfy
 redis
+scrapy
+pdfplumber
+prometheus-fastapi-instrumentator

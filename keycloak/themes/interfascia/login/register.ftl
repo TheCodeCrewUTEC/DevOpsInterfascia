@@ -1,111 +1,61 @@
 <#import "template.ftl" as layout>
 <#import "register-commons.ftl" as registerCommons>
-
-<#-- Atributos del perfil de usuario indexados por nombre -->
-<#assign attrs = {}>
-<#list profile.attributes as a>
-    <#assign attrs = attrs + {a.name: a}>
-</#list>
-
-<#function opciones attribute>
-    <#if attribute.validators.options?? && attribute.validators.options.options??>
-        <#return attribute.validators.options.options>
-    </#if>
-    <#return []>
-</#function>
-
-<#macro fieldError name>
-    <#if messagesPerField.existsError(name)>
-        <span id="input-error-${name}" class="ifx-field__error" aria-live="polite">
-            ${kcSanitize(messagesPerField.get(name))?no_esc}
-        </span>
-    </#if>
-</#macro>
-
-<#macro label attribute forId="">
-    <label for="${forId?has_content?then(forId, attribute.name)}">${advancedMsg(attribute.displayName!attribute.name)}<#if attribute.required>*</#if></label>
-</#macro>
-
-<#macro textField name type="text">
-    <#if attrs[name]??>
-        <#assign attribute = attrs[name]>
-        <div class="ifx-field ifx-field--compact">
-            <@label attribute=attribute/>
-            <input id="${attribute.name}" name="${attribute.name}" type="${type}" value="${(attribute.value!'')}"
-                   <#if attribute.autocomplete??>autocomplete="${attribute.autocomplete}"</#if>
-                   <#if attribute.required>required</#if>
-                   <#if attribute.readOnly>disabled</#if>
-                   aria-invalid="<#if messagesPerField.existsError(attribute.name)>true</#if>" />
-            <@fieldError attribute.name/>
-        </div>
-    </#if>
-</#macro>
+<#import "perfil-campos.ftl" as perfil>
+<#assign attrs = perfil.attrs>
 
 <#macro passwordField name labelKey autocomplete="new-password">
     <div class="ifx-field ifx-field--compact">
         <label for="${name}">${msg(labelKey)}*</label>
         <input id="${name}" name="${name}" type="password" autocomplete="${autocomplete}" required
+               <#if name == "password">aria-describedby="password-reglas"</#if>
                aria-invalid="<#if messagesPerField.existsError(name)>true</#if>" />
-        <@fieldError name/>
-    </div>
-</#macro>
-
-<#macro selectField name placeholderKey>
-    <#if attrs[name]??>
-        <#assign attribute = attrs[name]>
-        <#assign valor = attribute.value!''>
-        <div class="ifx-field ifx-field--compact">
-            <@label attribute=attribute/>
-            <select id="${attribute.name}" name="${attribute.name}" <#if attribute.required>required</#if>
-                    aria-invalid="<#if messagesPerField.existsError(attribute.name)>true</#if>">
-                <option value="" disabled <#if !valor?has_content>selected</#if>>${msg(placeholderKey)}</option>
-                <#list opciones(attribute) as opcion>
-                    <option value="${opcion}" <#if opcion == valor>selected</#if>>${opcion}</option>
-                </#list>
-            </select>
-            <@fieldError attribute.name/>
-        </div>
-    </#if>
-</#macro>
-
-<#-- Select con botón "+" para agregar más valores (atributos multivaluados) -->
-<#macro addableSelect name placeholderKey>
-    <#if attrs[name]??>
-        <#assign attribute = attrs[name]>
-        <#assign valores = (attribute.values![])?filter(v -> v?has_content)>
-        <#if !valores?has_content>
-            <#assign valores = [""]>
+        <#if name == "password">
+            <#-- Misma política que el realm (passwordPolicy); js/reglas-contrasena.js las tilda al escribir -->
+            <ul id="password-reglas" class="ifx-reglas" data-reglas-password>
+                <li data-regla="largo">${msg("reglaPasswordLargo")}</li>
+                <li data-regla="complejidad">${msg("reglaPasswordComplejidad")}</li>
+                <li class="ifx-reglas__sub" data-regla="mayuscula">${msg("reglaPasswordMayuscula")}</li>
+                <li class="ifx-reglas__sub" data-regla="minuscula">${msg("reglaPasswordMinuscula")}</li>
+                <li class="ifx-reglas__sub" data-regla="numero">${msg("reglaPasswordNumero")}</li>
+                <li class="ifx-reglas__sub" data-regla="especial">${msg("reglaPasswordEspecial")}</li>
+            </ul>
         </#if>
-        <div class="ifx-field ifx-field--compact" data-addable-select>
-            <@label attribute=attribute forId="${attribute.name}-0"/>
-            <#list valores as valor>
-                <div class="ifx-addable__row">
-                    <select id="${attribute.name}-${valor?index}" name="${attribute.name}"
-                            <#if attribute.required && valor?is_first>required</#if>
-                            aria-invalid="<#if messagesPerField.existsError(attribute.name)>true</#if>">
-                        <option value="" disabled <#if !valor?has_content>selected</#if>>${msg(placeholderKey)}</option>
-                        <#list opciones(attribute) as opcion>
-                            <option value="${opcion}" <#if opcion == valor>selected</#if>>${opcion}</option>
-                        </#list>
-                    </select>
-                    <button type="button" class="ifx-addable__add" aria-label="${msg('agregarOtro')}">+</button>
-                </div>
-            </#list>
-            <@fieldError attribute.name/>
-        </div>
-    </#if>
+        <@perfil.fieldError name/>
+    </div>
 </#macro>
 
 <@layout.registrationLayout displayMessage=messagesPerField.exists('global') variant="page"; section>
     <#if section = "form">
         <div class="ifx-register">
 
-            <div class="ifx-register__image" aria-hidden="true">
-                <span>&#10005;</span>
-            </div>
+            <aside class="ifx-register__aside">
+                <div class="ifx-blob" aria-hidden="true"></div>
+                <p class="ifx-eyebrow">${msg("registerEyebrow")}</p>
+                <h2 class="ifx-title">${msg("registerAsideTitle")}</h2>
+                <p class="ifx-lede">${msg("registerAsideText")}</p>
+                <ol class="ifx-steps">
+                    <li class="ifx-step">
+                        <span class="ifx-step__num">01</span>
+                        <p class="ifx-step__title">${msg("registerStep1Title")}</p>
+                        <p class="ifx-step__text">${msg("registerStep1Text")}</p>
+                    </li>
+                    <li class="ifx-step">
+                        <span class="ifx-step__num">02</span>
+                        <p class="ifx-step__title">${msg("registerStep2Title")}</p>
+                        <p class="ifx-step__text">${msg("registerStep2Text")}</p>
+                    </li>
+                    <li class="ifx-step">
+                        <span class="ifx-step__num">03</span>
+                        <p class="ifx-step__title">${msg("registerStep3Title")}</p>
+                        <p class="ifx-step__text">${msg("registerStep3Text")}</p>
+                    </li>
+                </ol>
+            </aside>
 
-            <div>
-                <h1 class="ifx-register__title">${msg("registerTitle")}</h1>
+            <section class="ifx-register__panel">
+                <p class="ifx-required-alert" data-required-banner hidden role="alert">${msg("requiredFieldsAlert")}</p>
+                <h1 class="ifx-title">${msg("registerTitle")}</h1>
+                <p class="ifx-hint">${msg("registerHint")}</p>
 
                 <#if message?has_content && messagesPerField.exists('global')>
                     <div class="ifx-alert ifx-alert--${message.type}" role="alert">
@@ -113,37 +63,29 @@
                     </div>
                 </#if>
 
-                <form id="kc-register-form" class="ifx-form ifx-form--compact" action="${url.registrationAction}" method="post">
+                <form id="kc-register-form" class="ifx-form ifx-form--compact" action="${url.registrationAction}" method="post" novalidate>
 
                     <#if attrs.locale?? && realm.internationalizationEnabled && locale.currentLanguageTag?has_content>
                         <input type="hidden" name="locale" value="${locale.currentLanguageTag}"/>
                     </#if>
 
-                    <@textField name="firstName"/>
-                    <@textField name="lastName"/>
+                    <@perfil.textField name="firstName" required=true autocomplete="given-name"/>
+                    <@perfil.textField name="lastName" required=true autocomplete="family-name"/>
                     <#if !realm.registrationEmailAsUsername>
-                        <@textField name="username"/>
+                        <@perfil.textField name="username" required=true autocomplete="username"/>
                     </#if>
-                    <@textField name="email" type="email"/>
+                    <@perfil.textField name="email" type="email" required=true autocomplete="email"/>
 
-                    <#if passwordRequired??>
-                        <@passwordField name="password" labelKey="password"/>
-                        <@passwordField name="password-confirm" labelKey="passwordConfirm"/>
-                    </#if>
+                    <@passwordField name="password" labelKey="password"/>
+                    <@passwordField name="password-confirm" labelKey="passwordConfirm"/>
 
-                    <@selectField name="departamentoResidencia" placeholderKey="seleccionaDepartamento"/>
-                    <@addableSelect name="departamentosActuacion" placeholderKey="seleccionaDepartamento"/>
-                    <@textField name="celular" type="tel"/>
-                    <@addableSelect name="instituciones" placeholderKey="seleccionaInstitucion"/>
-                    <@addableSelect name="perfil" placeholderKey="seleccionaRol"/>
-
-                    <#-- Cualquier atributo que se agregue después al perfil de usuario se muestra igual -->
-                    <#assign conocidos = ["locale", "username", "email", "firstName", "lastName", "departamentoResidencia", "departamentosActuacion", "celular", "instituciones", "perfil"]>
-                    <#list profile.attributes as a>
-                        <#if !conocidos?seq_contains(a.name)>
-                            <@textField name=a.name/>
-                        </#if>
-                    </#list>
+                    <@perfil.addableSelect name="departamentoResidencia" placeholderKey="seleccionaDepartamento" fallback=perfil.departamentos/>
+                    <@perfil.addableSelect name="departamentosActuacion" placeholderKey="seleccionaDepartamento" fallback=perfil.departamentos/>
+                    <@perfil.textField name="celular" type="tel" autocomplete="tel"/>
+                    <@perfil.addableSelect name="instituciones" placeholderKey="seleccionaInstitucion" fallback=perfil.institucionesOpciones/>
+                    <@perfil.selectField name="perfil" placeholderKey="seleccionaRol" fallback=perfil.rolesOpciones/>
+                    <@perfil.perfilOtroField/>
+                    <@perfil.camposExtra/>
 
                     <@registerCommons.termsAcceptance/>
 
@@ -152,10 +94,14 @@
                     </#if>
 
                     <button class="ifx-submit ifx-submit--register" type="submit">${msg("doRegister")}</button>
+
+                    <p class="ifx-account">${msg("alreadyHaveAccount")} <a href="${url.loginUrl}">${msg("doLogIn")}</a></p>
                 </form>
-            </div>
+            </section>
 
         </div>
-        <script src="${url.resourcesPath}/js/addable-select.js" defer></script>
+        <script src="${url.resourcesPath}/js/addable-select.js?v=${properties.recursosVersion!'1'}" defer></script>
+        <script src="${url.resourcesPath}/js/rol-otro.js?v=${properties.recursosVersion!'1'}" defer></script>
+        <script src="${url.resourcesPath}/js/reglas-contrasena.js?v=${properties.recursosVersion!'1'}" defer></script>
     </#if>
 </@layout.registrationLayout>
