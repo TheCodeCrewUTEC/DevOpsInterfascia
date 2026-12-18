@@ -138,7 +138,9 @@ function seccionIndicadores(titulo: string, indicadores: [string, number][]): Se
 // Varias series de tiempo en una tabla: una fila por período, ordenadas
 function seccionTiempo(titulo: string, series: { nombre: string; puntos: unknown }[]): SeccionReporte {
   const mapas = series.map((item) => new Map(puntos(item.puntos).map((punto) => [punto.periodo, punto.cantidad])));
-  const periodos = Array.from(new Set(mapas.flatMap((mapa) => Array.from(mapa.keys())))).sort();
+  const periodos = Array.from(new Set(mapas.flatMap((mapa) => Array.from(mapa.keys())))).sort((a, b) =>
+    a.localeCompare(b, "es"),
+  );
   return {
     titulo,
     columnas: ["Período", ...series.map((item) => item.nombre)],
@@ -466,7 +468,7 @@ function limpiar(texto: string) {
     .replace(/…/g, "...")
     .replace(/•/g, "-")
     .replace(/ /g, " ")
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "");
+    .replace(new RegExp("[^\\t\\n\\r\\x20-\\x7E\\xA0-\\xFF]", "g"), "");
 }
 
 function textoCelda(valor: Celda) {

@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -81,18 +82,19 @@ def _nombres_documentos(documentos: list[UploadFile]) -> list[str]:
 
 
 async def _guardar_documento(destino: Path, archivo: UploadFile) -> None:
+    bloques = []
     total = 0
-    with destino.open("wb") as buffer:
-        while bloque := await archivo.read(1024 * 1024):
-            total += len(bloque)
-            if total > LIMITE_BYTES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Cada documento puede pesar hasta 20 MB.",
-                )
-            buffer.write(bloque)
+    while bloque := await archivo.read(1024 * 1024):
+        total += len(bloque)
+        if total > LIMITE_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail="Cada documento puede pesar hasta 20 MB.",
+            )
+        bloques.append(bloque)
     if total == 0:
         raise HTTPException(status_code=400, detail="Uno de los documentos está vacío.")
+    await asyncio.to_thread(destino.write_bytes, b"".join(bloques))
 
 
 @router.post("/conversaciones", response_model=ConversacionRelacionar)

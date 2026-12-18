@@ -42,7 +42,9 @@ function indicesEtiquetados(cantidad: number) {
 
 export default function GraficoLineas({ titulo, series, nota }: GraficoLineasProps) {
   const visibles = series.slice(0, 2);
-  const periodos = Array.from(new Set(visibles.flatMap((serie) => serie.puntos.map((punto) => punto.periodo)))).sort();
+  const periodos = Array.from(new Set(visibles.flatMap((serie) => serie.puntos.map((punto) => punto.periodo)))).sort(
+    (a, b) => a.localeCompare(b, "es"),
+  );
 
   // Cada serie alineada a todos los períodos (sin dato = 0)
   const valores = visibles.map((serie) => {

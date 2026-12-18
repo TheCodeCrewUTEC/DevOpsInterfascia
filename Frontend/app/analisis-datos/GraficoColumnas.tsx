@@ -41,7 +41,7 @@ export default function GraficoColumnas({ titulo, serie, total, nota }: GraficoC
       </p>
     );
   } else {
-    const mayor = columnas.reduce((a, b) => (b.cantidad > a.cantidad ? b : a));
+    const mayor = columnas.reduce((a, b) => (b.cantidad > a.cantidad ? b : a), columnas[0]);
     // El separador antes de "Sin año" se aplica igual en columnas y etiquetas para que queden alineadas
     const separado = (etiqueta: string, indice: number) =>
       esResto(etiqueta) && indice > 0 && !esResto(columnas[indice - 1].etiqueta) ? "ml-3" : "";

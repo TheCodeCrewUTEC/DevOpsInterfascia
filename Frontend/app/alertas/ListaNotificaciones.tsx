@@ -122,7 +122,7 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
   function marcarConAviso(notificacion: Notificacion) {
     const leida = !notificacion.leida;
     let actualizada: Notificacion | null = null;
-    llamar(
+    void llamar(
       async () => {
         actualizada = await marcar(notificacion, leida);
       },
@@ -132,7 +132,7 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
             label: "Deshacer",
             onClick: () => {
               const ultima = actualizada;
-              if (ultima) llamar(async () => void (await marcar(ultima, !leida)));
+              if (ultima) void llamar(() => marcar(ultima, !leida));
             },
           },
         }),
@@ -149,14 +149,14 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
     });
     // Abrir una no leída la marca como leída
     if (!abierta && !notificacion.leida) {
-      llamar(async () => void (await marcar(notificacion, true)));
+      void llamar(() => marcar(notificacion, true));
     }
   }
 
   function eliminar(notificacion: Notificacion) {
     if (!window.confirm(`¿Eliminar la alerta "${notificacion.titulo}"?`)) return;
     // Sin "Deshacer": la API borra la alerta y no hay forma segura de recrearla igual
-    llamar(
+    void llamar(
       async () => {
         await pedir(`${BASE}/${notificacion.id}`, { method: "DELETE" });
         await traer(filtros);
@@ -167,7 +167,7 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
 
   function marcarTodas() {
     const cantidad = pagina.no_leidas;
-    llamar(
+    void llamar(
       async () => {
         await pedir(`${BASE}/marcar-leidas`, { method: "POST" });
         await traer(filtros);
@@ -178,7 +178,7 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
 
   function eliminarLeidas() {
     if (!window.confirm("¿Eliminar todas las alertas leídas? No se pueden recuperar.")) return;
-    llamar(
+    void llamar(
       async () => {
         await pedir(`${BASE}?solo_leidas=true`, { method: "DELETE" });
         await traer({ ...filtros, page: 1 });
@@ -276,7 +276,7 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
           <button
             type="button"
             disabled={ocupado || filtros.page <= 1}
-            onClick={() => llamar(() => traer({ ...filtros, page: filtros.page - 1 }))}
+            onClick={() => void llamar(() => traer({ ...filtros, page: filtros.page - 1 }))}
             className={BOTON}
           >
             Anterior
@@ -287,7 +287,7 @@ export default function ListaNotificaciones({ inicial }: { inicial: PaginaNotifi
           <button
             type="button"
             disabled={ocupado || filtros.page >= pagina.total_pages}
-            onClick={() => llamar(() => traer({ ...filtros, page: filtros.page + 1 }))}
+            onClick={() => void llamar(() => traer({ ...filtros, page: filtros.page + 1 }))}
             className={BOTON}
           >
             Siguiente

@@ -559,12 +559,13 @@ async def procesar_formulario(
         }
 
     except asyncio.CancelledError:
-        if (respuesta := cortado()):
-            return respuesta
-        # arq cancela el job al llegar al tiempo máximo. Sin esto la fila queda en PROCESSING.
-        print(f"[WORKER] Job {job_id} cortado por tiempo")
-        actualizar_estado_job(job_id, "FAILED")
-        raise
+        try:
+            if cortado() is None:
+                # arq cancela el job al llegar al tiempo máximo. Sin esto la fila queda en PROCESSING.
+                print(f"[WORKER] Job {job_id} cortado por tiempo")
+                actualizar_estado_job(job_id, "FAILED")
+        finally:
+            raise
 
     except Exception as e:
 

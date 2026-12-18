@@ -32,7 +32,7 @@ function limpiar(texto: string) {
     .replace(/[–—]/g, "-")
     .replace(/…/g, "...")
     .replace(/•/g, "-")
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "");
+    .replace(new RegExp("[^\\t\\n\\r\\x20-\\x7E\\xA0-\\xFF]", "g"), "");
 }
 
 export async function GET(
