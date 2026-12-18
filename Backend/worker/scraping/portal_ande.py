@@ -69,7 +69,7 @@ def _login(page, email, password):
                 const pass = document.querySelector("[id='extFrmId:passId']");
                 return !pass || !location.pathname.endsWith('/login');
             }""",
-            timeout=25000,
+            timeout=70000,
         )
     except PlaywrightTimeout:
         _fallo(page, "El portal no respondió al login.")
@@ -89,7 +89,7 @@ def _fallo(page, motivo):
 
 
 def _convocatorias(page):
-    page.wait_for_selector("a.btn-open-call", timeout=20000)
+    page.wait_for_selector("a.btn-open-call", timeout=45000)
     return page.locator("a.btn-open-call").evaluate_all(
         """(botones) => botones.map((boton) => {
             const fila = boton.closest("tr");
@@ -104,7 +104,7 @@ def _volver(page):
         page.goto(INICIO_URL, wait_until="commit", timeout=20000)
     except Exception:
         pass
-    page.wait_for_selector("a.btn-open-call", timeout=20000)
+    page.wait_for_selector("a.btn-open-call", timeout=45000)
 
 
 def _esperar_entrada(page):
